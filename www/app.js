@@ -14,7 +14,21 @@
 
   let state = loadState();
   let currentView = 'today';
+  let viewHistory = [];
   let medSearchQuery = '';
+
+  function navigateView(nextView, isBack = false) {
+    if (nextView && nextView !== currentView) {
+      if (!isBack) {
+        viewHistory.push(currentView);
+        if (viewHistory.length > 20) viewHistory.shift();
+        try { window.history.pushState({ auraView: nextView }, ''); } catch (_) {}
+      }
+      currentView = nextView;
+      render();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }
   let scannerDraft = null;
   let scannerPhotoDataUrl = '';
   let scannerRawTextCache = '';
@@ -699,8 +713,7 @@
           openFeedbackModal();
           return;
         }
-        currentView = btn.dataset.view;
-        render();
+        navigateView(btn.dataset.view);
       };
     });
 
@@ -725,8 +738,7 @@
       .join('');
     mobileNav.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
       btn.onclick = () => {
-        currentView = btn.dataset.view;
-        render();
+        navigateView(btn.dataset.view);
       };
     });
   }
@@ -3358,8 +3370,8 @@
     document.getElementById('btnSeniorSos')?.addEventListener('click', () => { currentView = 'emergency'; render(); });
 
     // Mobile Topbar Quick SOS & Settings
-    document.getElementById('btnTopSos')?.addEventListener('click', () => { currentView = 'emergency'; render(); });
-    document.getElementById('btnTopSettings')?.addEventListener('click', () => { currentView = 'settings'; render(); });
+    document.getElementById('btnTopSos')?.addEventListener('click', () => navigateView('emergency'));
+    document.getElementById('btnTopSettings')?.addEventListener('click', () => navigateView('settings'));
 
     // Topbar Account, Ctrl+K, Quick Add, Pro, Modal
     document.getElementById('btnAccountTop')?.addEventListener('click', openAccountModal);
@@ -3443,6 +3455,95 @@
       setTimeout(() => toast('🎉 Welcome to AuraCare Pro! Your 1st Month Free is active.'), 400);
       try { window.history.replaceState({}, '', window.location.pathname); } catch (_) {}
     }
+
+    // =========================================================================
+    // HARDWARE / GESTURE BACK HANDLER & PULL-TO-REFRESH (Android + Mobile Web)
+    // =========================================================================
+    window.auraHandleBack = function () {
+      const aiDrawer = document.getElementById('aiDrawer');
+      if (aiDrawer && aiDrawer.classList.contains('open')) {
+        window.AuraCareAI?.close();
+        return true;
+      }
+      const modal = document.getElementById('modalBackdrop');
+      if (modal && modal.classList.contains('open')) {
+        closeModal();
+        return true;
+      }
+      const openPop = document.querySelector('.top-popover.open');
+      if (openPop) {
+        closeAllPopovers();
+        return true;
+      }
+      if (viewHistory.length > 0) {
+        const prev = viewHistory.pop();
+        navigateView(prev, true);
+        return true;
+      }
+      if (currentView !== 'today') {
+        navigateView('today', true);
+        return true;
+      }
+      return false;
+    };
+
+    window.addEventListener('popstate', () => {
+      window.auraHandleBack();
+    });
+
+    // Smooth Pull-to-Refresh (swipe down from top of page to load latest updates!)
+    (function setupPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      let ready = false;
+      const pill = document.createElement('div');
+      pill.id = 'auraPtrPill';
+      pill.style.cssText = 'position:fixed;top:14px;left:50%;transform:translate(-50%,-80px);z-index:2000;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:999px;padding:7px 16px;font-size:0.82rem;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.18);transition:transform 0.16s ease;pointer-events:none;white-space:nowrap;';
+      document.body.appendChild(pill);
+
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        if (window.scrollY > 4) return;
+        if (document.getElementById('aiDrawer')?.classList.contains('open')) return;
+        if (document.getElementById('modalBackdrop')?.classList.contains('open')) return;
+        if (e.target.closest('.top-popover, input, textarea, select')) return;
+        startY = e.touches[0].clientY;
+        pulling = true;
+        ready = false;
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!pulling) return;
+        const dy = e.touches[0].clientY - startY;
+        if (dy <= 10) {
+          pill.style.transform = 'translate(-50%,-80px)';
+          ready = false;
+          return;
+        }
+        const offset = Math.min(72, dy * 0.45);
+        ready = dy >= 85;
+        pill.textContent = ready ? '↻ Release to refresh' : '↓ Pull to refresh';
+        pill.style.transform = `translate(-50%, ${offset}px)`;
+      }, { passive: true });
+
+      document.addEventListener('touchend', async () => {
+        if (!pulling) return;
+        pulling = false;
+        if (ready) {
+          pill.textContent = '🔄 Refreshing...';
+          pill.style.transform = 'translate(-50%, 34px)';
+          try {
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+          } catch (_) {}
+          setTimeout(() => window.location.reload(), 220);
+        } else {
+          pill.style.transform = 'translate(-50%,-80px)';
+        }
+      }, { passive: true });
+    })();
 
     render();
     setInterval(checkScheduledAlarms, 30000);

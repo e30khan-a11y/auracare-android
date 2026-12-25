@@ -15,6 +15,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
@@ -92,6 +93,23 @@ public class MainActivity extends BridgeActivity {
                 }
             });
         }
+
+        // Android Hardware & Gesture Back Button -> closes AI chat / modals / menus / goes to previous screen
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                if (wv == null) {
+                    moveTaskToBack(true);
+                    return;
+                }
+                wv.evaluateJavascript("(function(){try{return window.auraHandleBack?window.auraHandleBack():false;}catch(e){return false;}})()", value -> {
+                    if ("true".equals(value)) return;
+                    if (wv.canGoBack()) wv.goBack();
+                    else moveTaskToBack(true);
+                });
+            }
+        });
     }
 
     @Override
@@ -109,9 +127,9 @@ public class MainActivity extends BridgeActivity {
     private String getAppVersionName() {
         try {
             PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return pInfo.versionName != null ? pInfo.versionName : "2.0.2";
+            return pInfo.versionName != null ? pInfo.versionName : "2.0.3";
         } catch (Exception e) {
-            return "2.0.2";
+            return "2.0.3";
         }
     }
 
