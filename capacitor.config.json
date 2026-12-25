@@ -1,0 +1,22 @@
+{
+  "appId": "app.auracare.global",
+  "appName": "AuraCare",
+  "webDir": "www",
+  "server": {
+    "url": "https://auracare-app.pages.dev",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "auracare-app.pages.dev",
+      "*.auracare-app.pages.dev",
+      "auracare-aus.pages.dev",
+      "auracare-usa.pages.dev",
+      "zhpypstnadeqqhffkehl.supabase.co",
+      "auracare-api.aurafinance.workers.dev"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

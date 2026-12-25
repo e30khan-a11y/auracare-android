@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta id="aura-viewport-meta" name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AuraCare — Global Family, Senior &amp; Pet Health Wallet</title>
+  <meta name="description" content="Global minimalist medication, prescription, refill, local pharmacy price, vaccine, and emergency health wallet for yourself, family, seniors, and pets." />
+  <meta name="theme-color" content="#0d9488" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./ai_assistant.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Persistent Minimalist Sidebar (Desktop) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">+</div>
+        <div>
+          <div class="brand-title">AuraCare</div>
+          <div class="brand-sub" data-i18n="appTagline">Global Family, Senior &amp; Pet Health</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="sidebarNav" aria-label="Primary navigation"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-toggles">
+          <button type="button" class="mini-toggle" id="btnSeniorToggle" title="Large text, simple layout & voice mode">
+            <span>👁️</span>
+            <span data-i18n="seniorMode">Senior Mode</span>
+          </button>
+          <button type="button" class="mini-toggle" id="btnDarkToggle" title="Toggle Dark/Light theme">
+            <span>🌙</span>
+            <span data-i18n="darkMode">Dark Mode</span>
+          </button>
+        </div>
+        <button type="button" class="pro-pill-btn" id="btnOpenPro">
+          <span id="proPillLabel">✨ AuraCare Pro · 1st Mo Free</span>
+          <span>→</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="main-area">
+      <!-- Clean, Uncluttered Top Bar -->
+      <header class="topbar">
+        <!-- Row 1: Streamlined Utility Bar -->
+        <div class="topbar-utility">
+          <div class="topbar-utility-left">
+            <!-- Install PWA App Button (auto-visible when installable) -->
+            <button type="button" class="btn btn-sm" id="btnPwaInstall" style="display:none; border-color:var(--accent); color:var(--accent)">📲 Install</button>
+
+            <!-- Location & Local Pharmacies Picker Pill -->
+            <button type="button" class="btn btn-sm location-pill" id="btnLocationTop" title="Change Country, City & Local Pharmacies">
+              <span id="locationFlag">🌍</span>
+              <span id="locationLabel">Global</span>
+              <span style="opacity:0.65">▾</span>
+            </button>
+
+            <!-- Unified Display, Size, Senior Mode, Theme & Language Popover -->
+            <div class="popover-anchor">
+              <button type="button" class="btn btn-sm" id="btnDisplayTrigger" title="Text Size, Senior Mode, Theme &amp; Language">
+                <span>🎨</span>
+                <span class="hide-xs" id="displayTriggerLabel">Display · EN</span>
+                <span style="opacity:0.65">▾</span>
+              </button>
+              <div class="top-popover" id="displayPopover" style="min-width:295px">
+                <div class="popover-head">
+                  <span>✨ Display, Size &amp; Language</span>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btnQuickDarkSwitch" style="padding:0.2rem 0.5rem">🌙 Dark</button>
+                </div>
+
+                <!-- 1-Tap Calm Senior Mode (accessible on mobile too!) -->
+                <button type="button" class="btn btn-sm" id="btnPopSeniorToggle" style="width:100%; justify-content:space-between">
+                  <span>👁️ Senior Large &amp; Voice Mode</span>
+                  <span id="popSeniorBadge" class="pill-chip">OFF</span>
+                </button>
+
+                <!-- 5-Level Text Size -->
+                <div>
+                  <div class="popover-head" style="margin-bottom:0.35rem">
+                    <span>Text &amp; Button Size</span>
+                    <span id="scaleLevelLabel" style="color:var(--accent)">Normal</span>
+                  </div>
+                  <div class="scale-steps-row" id="scaleStepsRow">
+                    <button type="button" class="scale-step-btn" data-scale="1" style="font-size:0.7rem">XS</button>
+                    <button type="button" class="scale-step-btn" data-scale="2" style="font-size:0.76rem">S</button>
+                    <button type="button" class="scale-step-btn active" data-scale="3" style="font-size:0.84rem">M</button>
+                    <button type="button" class="scale-step-btn" data-scale="4" style="font-size:0.92rem">L</button>
+                    <button type="button" class="scale-step-btn" data-scale="5" style="font-size:1rem">XL</button>
+                  </div>
+                </div>
+
+                <!-- Theme Presets -->
+                <div>
+                  <div class="card-sub" style="margin-bottom:0.35rem; font-weight:600">Theme Presets</div>
+                  <div class="preset-row" id="themePresetRow">
+                    <button type="button" class="preset-swatch active" data-preset="teal-light" title="Clinical Teal Light">
+                      <div class="swatch-dots"><span class="swatch-dot" style="background:#f8fafc"></span><span class="swatch-dot" style="background:#0d9488"></span></div>
+                      <span style="font-size:0.65rem">Teal</span>
+                    </button>
+                    <button type="button" class="preset-swatch" data-preset="midnight-dark" title="Aura Midnight Dark">
+                      <div class="swatch-dots"><span class="swatch-dot" style="background:#090d16"></span><span class="swatch-dot" style="background:#14b8a6"></span></div>
+                      <span style="font-size:0.65rem">Night</span>
+                    </button>
+                    <button type="button" class="preset-swatch" data-preset="ocean-light" title="Calm Ocean Light">
+                      <div class="swatch-dots"><span class="swatch-dot" style="background:#f8fafc"></span><span class="swatch-dot" style="background:#2563eb"></span></div>
+                      <span style="font-size:0.65rem">Ocean</span>
+                    </button>
+                    <button type="button" class="preset-swatch" data-preset="warm-senior" title="Warm Paper Senior">
+                      <div class="swatch-dots"><span class="swatch-dot" style="background:#fcfaf5"></span><span class="swatch-dot" style="background:#047857"></span></div>
+                      <span style="font-size:0.65rem">Warm</span>
+                    </button>
+                    <button type="button" class="preset-swatch" data-preset="amethyst-dark" title="Royal Amethyst Dark">
+                      <div class="swatch-dots"><span class="swatch-dot" style="background:#0f172a"></span><span class="swatch-dot" style="background:#8b5cf6"></span></div>
+                      <span style="font-size:0.65rem">Violet</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Language Selector (All 13 Languages) -->
+                <div class="notranslate" translate="no">
+                  <div class="card-sub" style="margin-bottom:0.35rem; font-weight:600">🌐 Language</div>
+                  <select class="select" id="langSelectMenu" style="padding:0.42rem 0.65rem; font-size:0.84rem">
+                    <option value="en">🌐 English</option>
+                    <option value="fa">🇮🇷 فارسی (Persian)</option>
+                    <option value="ar">🇸🇦 العربية (Arabic)</option>
+                    <option value="de">🇩🇪 Deutsch</option>
+                    <option value="fr">🇫🇷 Français</option>
+                    <option value="es">🇪🇸 Español</option>
+                    <option value="it">🇮🇹 Italiano</option>
+                    <option value="pt">🇵🇹 Português</option>
+                    <option value="tr">🇹🇷 Türkçe</option>
+                    <option value="ja">🇯🇵 日本語</option>
+                    <option value="zh">🇨🇳 中文</option>
+                    <option value="hi">🇮🇳 हिन्दी</option>
+                    <option value="ru">🇷🇺 Русский</option>
+                  </select>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; font-size:0.8rem">
+                  <span>Custom Accent</span>
+                  <div style="display:flex; align-items:center; gap:0.4rem">
+                    <input type="color" id="customAccentPicker" value="#0d9488" style="width:34px; height:26px; border:none; background:none; cursor:pointer" />
+                    <button type="button" class="btn btn-sm btn-ghost desktop-only" id="btnViewMode" title="Preview Mobile / Desktop">📱</button>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btnResetTheme" title="Reset Display">↺</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Command Palette (Desktop Only, hidden in Senior Mode) -->
+            <button type="button" class="cmdk-trigger desktop-only senior-hide" id="btnCmdkTrigger" title="Quick Search &amp; Commands (Ctrl+K)">
+              <span>🔍</span>
+              <span class="cmdk-kbd">Ctrl K</span>
+            </button>
+          </div>
+
+          <div class="topbar-utility-right">
+            <!-- Cloud Sync Status Pill -->
+            <span class="pill-chip success hide-xs" id="syncStatusPill" style="display:none">☁️ Synced</span>
+
+            <!-- Mobile Settings & SOS quick icons (since bottom nav has 5 clean main tabs) -->
+            <button type="button" class="btn btn-sm mobile-only-btn" id="btnTopSos" title="Emergency Medical &amp; Vet Card" style="color:var(--danger); border-color:rgba(220,38,38,0.28)">🆘</button>
+            <button type="button" class="btn btn-sm mobile-only-btn" id="btnTopSettings" title="Settings">⚙️</button>
+
+            <!-- Gmail / Account Cloud Sync Button -->
+            <button type="button" class="btn btn-sm senior-hide" id="btnAccountTop" title="Gmail Sign-In &amp; Cloud Sync">
+              <span>☁️</span> <span class="hide-xs" id="accountTopLabel">Sync</span>
+            </button>
+
+            <!-- Primary Quick Add Med -->
+            <button type="button" class="btn btn-sm btn-primary" id="btnQuickAddMed">
+              <span>+</span>
+              <span data-i18n="addMed">Add Med</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Calm Senior Quick Bar (Visible ONLY when Senior Mode is ON) -->
+        <div class="senior-quick-bar" id="seniorQuickBar">
+          <button type="button" class="btn senior-qbtn" id="btnSeniorLarger">🔤 Larger Text</button>
+          <button type="button" class="btn senior-qbtn" id="btnSeniorReadToday">🔊 Read Today</button>
+          <button type="button" class="btn btn-danger senior-qbtn" id="btnSeniorSos">🆘 Emergency</button>
+        </div>
+
+        <!-- Row 2: Clean Profile Switcher Bar -->
+        <div class="topbar-profiles">
+          <div class="profile-strip" id="profileStrip"></div>
+        </div>
+      </header>
+
+      <!-- Dynamic Active View Canvas -->
+      <main class="content" id="viewRoot"></main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation (5 Clean, Spacious Tabs) -->
+  <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation"></nav>
+
+  <!-- Reusable Modal Backdrop -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal" id="modalContent"></div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./edition.js"></script>
+  <script src="./data.js"></script>
+  <script src="./i18n.js"></script>
+  <script src="./app.js"></script>
+  <script src="./cloud_sync.js"></script>
+  <script src="./ai_assistant.js"></script>
+</body>
+</html>

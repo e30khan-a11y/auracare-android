@@ -1,0 +1,29 @@
+{
+  "name": "AuraCare — Global Family, Senior & Pet Health Wallet",
+  "short_name": "AuraCare",
+  "description": "Global medication, prescription, refill, local pharmacy price, vaccine, and emergency health wallet for yourself, family, seniors, and pets.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0d9488",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

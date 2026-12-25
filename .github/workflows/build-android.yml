@@ -1,0 +1,150 @@
+name: Build AuraCare Global Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Capacitor dependencies
+        run: npm install
+
+      - name: Add Android platform & sync web assets
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Inject Native MainActivity, FileProvider, Permissions, Icons & Signing
+        run: |
+          PKG_DIR="android/app/src/main/java/app/auracare/global"
+          mkdir -p "$PKG_DIR"
+          cp native/MainActivity.java "$PKG_DIR/MainActivity.java"
+          mkdir -p android/app/src/main/res/xml
+          cp native/file_paths.xml android/app/src/main/res/xml/file_paths.xml
+
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          # Ensure hardware acceleration and smooth keyboard resize
+          sed -i 's|<application |<application android:hardwareAccelerated="true" |' "$MANIFEST"
+          if ! grep -q "windowSoftInputMode" "$MANIFEST"; then
+            sed -i 's|<activity |<activity android:windowSoftInputMode="adjustResize" |' "$MANIFEST"
+          fi
+          # Add required permissions including in-app APK updates
+          if ! grep -q "REQUEST_INSTALL_PACKAGES" "$MANIFEST"; then
+            sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />|' "$MANIFEST"
+          fi
+          # Deep link for Google OAuth callback
+          if ! grep -q "app.auracare.global" "$MANIFEST"; then
+            sed -i 's|</activity>|    <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="app.auracare.global" android:host="auth-callback" />\n            </intent-filter>\n        </activity>|' "$MANIFEST"
+          fi
+
+          # Set versionName & versionCode from package.json
+          VER=$(node -p "require('./package.json').version")
+          sed -i "s|versionName \"1.0\"|versionName \"$VER\"|g" android/app/build.gradle
+          sed -i "s|versionCode 1|versionCode 200|g" android/app/build.gradle
+
+          # Copy high-res AuraCare icons
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            if [ -d "android/app/src/main/res/$dir" ] && [ -f "www/icon-512.png" ]; then
+              cp www/icon-512.png "android/app/src/main/res/$dir/ic_launcher.png"
+              cp www/icon-512.png "android/app/src/main/res/$dir/ic_launcher_round.png"
+              cp www/icon-512.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
+            fi
+          done
+          # Remove adaptive icon XMLs if they conflict with our crisp PNGs
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+
+      - name: Configure Permanent Signing Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/auracare-signing.p12"
+            cat >> android/app/build.gradle << 'EOF'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("AURACARE_KEYSTORE_PATH"))
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
+            echo "AURACARE_KEYSTORE_PATH=$RUNNER_TEMP/auracare-signing.p12" >> "$GITHUB_ENV"
+            echo "SIGN_MODE=release" >> "$GITHUB_ENV"
+          else
+            echo "SIGN_MODE=debug" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Signed APK
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ "$SIGN_MODE" = "release" ]; then
+            ./gradlew assembleRelease
+          else
+            ./gradlew assembleDebug
+          fi
+
+      - name: Package Versioned APK
+        id: pkg
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [ "$SIGN_MODE" = "release" ] && [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "AuraCare-v${VER}.apk"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "AuraCare-v${VER}.apk"
+          fi
+          ls -lh "AuraCare-v${VER}.apk"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuraCare-Global-Android
+          path: AuraCare-v*.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release (Powers In-App Self-Update)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.pkg.outputs.version }}
+          name: AuraCare Global v${{ steps.pkg.outputs.version }}
+          body: "AuraCare Global Android APK (v${{ steps.pkg.outputs.version }}). Automatic live web updates + permanent signed in-app APK updater + smooth 60fps keyboard & UI."
+          files: AuraCare-v${{ steps.pkg.outputs.version }}.apk
+          make_latest: "true"
