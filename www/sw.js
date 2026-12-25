@@ -1,4 +1,4 @@
-const CACHE_NAME = 'auracare-v8';
+const CACHE_NAME = 'auracare-v10';
 const ASSETS = [
   './',
   './index.html',

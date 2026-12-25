@@ -60,7 +60,7 @@ jobs:
           # Set versionName & versionCode from package.json
           VER=$(node -p "require('./package.json').version")
           sed -i "s|versionName \"1.0\"|versionName \"$VER\"|g" android/app/build.gradle
-          sed -i "s|versionCode 1|versionCode 201|g" android/app/build.gradle
+          sed -i "s|versionCode 1|versionCode 202|g" android/app/build.gradle
 
           # Copy high-res AuraCare icons
           for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do

@@ -1141,9 +1141,16 @@ Respond ONLY with valid JSON matching one of these shapes:
         document.getElementById('aiInput').value = (finalTranscript + interim).trim();
       };
 
-      recognition.onerror = () => {
+      recognition.onerror = (event) => {
+        const err = event && event.error ? String(event.error) : '';
         stopVoiceInput();
-        B().toast('Could not capture voice. Check microphone permission.');
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+          B().toast('🎙️ Microphone permission denied. Allow Microphone for AuraCare in Settings.');
+        } else if (err === 'no-speech') {
+          B().toast('🎙️ No speech detected. Please speak clearly and try again.');
+        } else {
+          B().toast('Could not capture voice' + (err ? ` (${err})` : '') + '. Check microphone permission.');
+        }
       };
 
       recognition.onend = () => {
