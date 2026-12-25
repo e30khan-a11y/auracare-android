@@ -41,6 +41,7 @@ public class MainActivity extends BridgeActivity {
             "https://api.github.com/repos/e30khan-a11y/auracare-android/releases/latest";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private File pendingApkFile = null;
+    private long lastBackPressMs = 0L;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -94,22 +95,33 @@ public class MainActivity extends BridgeActivity {
             });
         }
 
-        // Android Hardware & Gesture Back Button -> closes AI chat / modals / menus / goes to previous screen
+        // Android Hardware & Gesture Back Button -> closes AI chat / modals / menus / goes to previous screen; double-back on Home exits
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 WebView wv = getBridge() != null ? getBridge().getWebView() : null;
                 if (wv == null) {
-                    moveTaskToBack(true);
+                    handleDoubleBackExit();
                     return;
                 }
                 wv.evaluateJavascript("(function(){try{return window.auraHandleBack?window.auraHandleBack():false;}catch(e){return false;}})()", value -> {
                     if ("true".equals(value)) return;
                     if (wv.canGoBack()) wv.goBack();
-                    else moveTaskToBack(true);
+                    else handleDoubleBackExit();
                 });
             }
         });
+    }
+
+    private void handleDoubleBackExit() {
+        long now = System.currentTimeMillis();
+        if (now - lastBackPressMs <= 2000L) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) finishAndRemoveTask();
+            else finish();
+        } else {
+            lastBackPressMs = now;
+            Toast.makeText(MainActivity.this, "Press Back again to exit", Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override

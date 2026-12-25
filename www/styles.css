@@ -1643,16 +1643,45 @@ body.dark-mode .topbar-profiles {
   body:not(.force-desktop-mode) .mobile-nav { display: flex; }
   body:not(.force-desktop-mode) .main-area { padding-bottom: 145px; }
   body:not(.force-desktop-mode) .topbar-utility {
-    padding: max(calc(env(safe-area-inset-top, 0px) + 0.85rem), 2.55rem) 0.85rem 0.65rem;
-    gap: 0.4rem;
+    padding: max(calc(env(safe-area-inset-top, 0px) + 0.85rem), 2.55rem) 0.55rem 0.6rem;
+    gap: 0.3rem;
     flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100vw;
+    box-sizing: border-box;
+    overflow: hidden;
   }
-  body:not(.force-desktop-mode) .topbar-utility-left,
-  body:not(.force-desktop-mode) .topbar-utility-right { flex-wrap: nowrap; gap: 0.38rem; }
+  body:not(.force-desktop-mode) .topbar-utility-left {
+    flex-wrap: nowrap;
+    gap: 0.28rem;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  body:not(.force-desktop-mode) .topbar-utility-right {
+    flex-wrap: nowrap;
+    gap: 0.28rem;
+    flex: 0 0 auto;
+  }
   body:not(.force-desktop-mode) .topbar-utility .btn-sm {
-    padding: 0.44rem 0.74rem;
-    font-size: 0.9rem;
-    min-height: 40px;
+    padding: 0.36rem 0.54rem;
+    font-size: 0.82rem;
+    min-height: 36px;
+    white-space: nowrap;
+    gap: 0.22rem;
+  }
+  body:not(.force-desktop-mode) #locationLabel {
+    max-width: 68px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+    vertical-align: bottom;
+  }
+  body:not(.force-desktop-mode) #btnQuickAddMed {
+    padding: 0.36rem 0.62rem;
+    font-size: 0.82rem;
+    flex-shrink: 0;
   }
   body:not(.force-desktop-mode) .topbar-profiles { padding: 0.56rem 0.85rem; }
   body:not(.force-desktop-mode) .topbar-profiles .profile-chip {
@@ -1672,6 +1701,13 @@ body.dark-mode .topbar-profiles {
 
 @media (max-width: 440px) {
   body:not(.force-desktop-mode) .hide-xs { display: none !important; }
+  body:not(.force-desktop-mode) .topbar-utility { padding-left: 0.4rem; padding-right: 0.4rem; gap: 0.22rem; }
+  body:not(.force-desktop-mode) .topbar-utility-left,
+  body:not(.force-desktop-mode) .topbar-utility-right { gap: 0.22rem; }
+  body:not(.force-desktop-mode) .topbar-utility .btn-sm { padding: 0.32rem 0.44rem; font-size: 0.78rem; min-height: 34px; }
+  body:not(.force-desktop-mode) #btnLocationTop { min-width: 0; overflow: hidden; }
+  body:not(.force-desktop-mode) #locationLabel { max-width: 52px; }
+  body:not(.force-desktop-mode) #btnQuickAddMed { padding: 0.34rem 0.56rem; font-size: 0.78rem; }
 }
 
 /* =========================================================
