@@ -5,6 +5,15 @@
 (function () {
   'use strict';
 
+  // Bridge Google OAuth callback from system browser back into standalone AuraCare Android app
+  if (
+    window.location.search.includes('app_auth=1') &&
+    (window.location.hash.includes('access_token=') || window.location.search.includes('code='))
+  ) {
+    window.location.replace('app.auracare.global://auth-callback' + window.location.search + window.location.hash);
+    return;
+  }
+
   const SUPABASE_URL = 'https://zhpypstnadeqqhffkehl.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_u92G31bcbp32yJPkVpE2-Q_FAWo3aNX';
   const WORKER_URL = 'https://auracare-api.aurafinance.workers.dev';
@@ -24,10 +33,35 @@
     if (window.supabase && typeof window.supabase.createClient === 'function') {
       sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     }
+    const isNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    if (isNativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.App && sb) {
+      window.Capacitor.Plugins.App.addListener('appUrlOpen', async (event) => {
+        const url = (event && event.url) || '';
+        if (!url.startsWith('app.auracare.global://')) return;
+        try {
+          const hashPart = url.split('#')[1] || '';
+          const hashParams = new URLSearchParams(hashPart);
+          const access_token = hashParams.get('access_token');
+          const refresh_token = hashParams.get('refresh_token');
+          if (access_token && refresh_token) {
+            const { data } = await sb.auth.setSession({ access_token, refresh_token });
+            if (data && data.session) await handleSession(data.session, true);
+            return;
+          }
+          const queryPart = (url.split('?')[1] || '').split('#')[0];
+          const code = new URLSearchParams(queryPart).get('code');
+          if (code && typeof sb.auth.exchangeCodeForSession === 'function') {
+            const { data } = await sb.auth.exchangeCodeForSession(code);
+            if (data && data.session) await handleSession(data.session, true);
+          }
+        } catch (_) {}
+      });
+    }
   }
 
+  const CARE_GOOGLE_SVG = '<svg width="15" height="15" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
   function updateSyncBadgeUI() {
-    const lbl = document.getElementById('accountTopLabel');
     const btn = document.getElementById('btnAccountTop');
     const syncPill = document.getElementById('syncStatusPill');
     const lang = B()?.getState()?.settings?.lang || 'en';
@@ -37,8 +71,15 @@
       const email = currentSession.user.email || '';
       const meta = currentSession.user.user_metadata || {};
       const name = meta.full_name || meta.name || email.split('@')[0];
-      if (lbl) lbl.textContent = name.slice(0, 14);
-      if (btn) btn.classList.add('signed-in');
+      const pic = meta.avatar_url || meta.picture || '';
+      const initials = name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || email.slice(0, 2).toUpperCase();
+      if (btn) {
+        btn.classList.add('signed-in');
+        const avatarHtml = pic
+          ? `<img src="${pic}" alt="${initials}" style="width:22px;height:22px;border-radius:50%;object-fit:cover;display:block;" onerror="this.outerHTML='<span style=\\'width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:0.7rem;\\'>${initials}</span>'" />`
+          : `<span style="width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:0.7rem;">${initials}</span>`;
+        btn.innerHTML = `${avatarHtml} <span class="hide-xs" id="accountTopLabel">${name.slice(0, 12)}</span>`;
+      }
 
       if (syncPill) {
         syncPill.style.display = 'inline-flex';
@@ -51,8 +92,10 @@
         }
       }
     } else {
-      if (lbl) lbl.textContent = isFa ? 'ورود با Gmail' : 'Gmail Sync';
-      if (btn) btn.classList.remove('signed-in');
+      if (btn) {
+        btn.classList.remove('signed-in');
+        btn.innerHTML = `${CARE_GOOGLE_SVG} <span class="hide-xs" id="accountTopLabel">${isFa ? 'ورود با Google' : 'Sign In'}</span>`;
+      }
       if (syncPill) syncPill.style.display = 'none';
     }
   }
@@ -134,6 +177,22 @@
     if (!sb) {
       B().toast('Auth SDK is loading. Please try again in a moment.');
       return { error: 'SDK_NOT_READY' };
+    }
+    const isNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    if (isNativeApp) {
+      const redirectTo = 'app.auracare.global://auth-callback';
+      const { data, error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: true }
+      });
+      if (error) {
+        B().toast(`Google sign-in error: ${error.message}`);
+        return { error: error.message };
+      }
+      if (data && data.url) {
+        window.open(data.url, '_system');
+      }
+      return { ok: true };
     }
     const redirectTo = window.location.origin + window.location.pathname;
     const { error } = await sb.auth.signInWithOAuth({

@@ -1,6 +1,6 @@
 {
   "name": "auracare-android",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "private": true,
   "description": "AuraCare Global - Standalone Android App with Auto Web Updates & In-App APK Updater",
   "dependencies": {
