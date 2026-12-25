@@ -3491,17 +3491,41 @@
       window.auraHandleBack();
     });
 
-    // Smooth Pull-to-Refresh (swipe down from top of page to load latest updates!)
+    // Pull-to-Show Tap-to-Refresh (click to refresh; auto-hides after 2s or on next touch/scroll)
     (function setupPullToRefresh() {
       let startY = 0;
       let pulling = false;
-      let ready = false;
-      const pill = document.createElement('div');
+      let armed = false;
+      let hideTimer = null;
+      const pill = document.createElement('button');
+      pill.type = 'button';
       pill.id = 'auraPtrPill';
-      pill.style.cssText = 'position:fixed;top:14px;left:50%;transform:translate(-50%,-80px);z-index:2000;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:999px;padding:7px 16px;font-size:0.82rem;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.18);transition:transform 0.16s ease;pointer-events:none;white-space:nowrap;';
+      pill.textContent = '↻ Tap to Refresh';
+      pill.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top, 0px) + 18px);left:50%;transform:translate(-50%,-110px);z-index:2500;background:#0d9488;color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:999px;padding:9px 18px;font-size:0.84rem;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,0.28);transition:transform 0.16s ease;pointer-events:auto;cursor:pointer;white-space:nowrap;';
       document.body.appendChild(pill);
 
+      const hidePill = () => {
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+        armed = false;
+        pill.style.transform = 'translate(-50%,-110px)';
+      };
+
+      pill.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+        pill.textContent = '🔄 Refreshing...';
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+        } catch (_) {}
+        setTimeout(() => window.location.reload(), 180);
+      });
+
       document.addEventListener('touchstart', (e) => {
+        if (e.target === pill || pill.contains(e.target)) return;
+        if (armed) hidePill();
         if (e.touches.length !== 1) return;
         if (window.scrollY > 4) return;
         if (document.getElementById('aiDrawer')?.classList.contains('open')) return;
@@ -3509,39 +3533,35 @@
         if (e.target.closest('.top-popover, input, textarea, select')) return;
         startY = e.touches[0].clientY;
         pulling = true;
-        ready = false;
       }, { passive: true });
 
       document.addEventListener('touchmove', (e) => {
         if (!pulling) return;
         const dy = e.touches[0].clientY - startY;
-        if (dy <= 10) {
-          pill.style.transform = 'translate(-50%,-80px)';
-          ready = false;
-          return;
+        if (dy <= 14) { if (!armed) hidePill(); return; }
+        if (dy >= 55) {
+          armed = true;
+          pill.textContent = '↻ Tap to Refresh';
+          pill.style.transform = 'translate(-50%, 16px)';
+        } else {
+          pill.textContent = '↓ Pull for Refresh';
+          pill.style.transform = `translate(-50%, ${Math.min(16, dy - 40)}px)`;
         }
-        const offset = Math.min(72, dy * 0.45);
-        ready = dy >= 85;
-        pill.textContent = ready ? '↻ Release to refresh' : '↓ Pull to refresh';
-        pill.style.transform = `translate(-50%, ${offset}px)`;
       }, { passive: true });
 
-      document.addEventListener('touchend', async () => {
+      document.addEventListener('touchend', () => {
         if (!pulling) return;
         pulling = false;
-        if (ready) {
-          pill.textContent = '🔄 Refreshing...';
-          pill.style.transform = 'translate(-50%, 34px)';
-          try {
-            if ('caches' in window) {
-              const keys = await caches.keys();
-              await Promise.all(keys.map((k) => caches.delete(k)));
-            }
-          } catch (_) {}
-          setTimeout(() => window.location.reload(), 220);
+        if (armed) {
+          if (hideTimer) clearTimeout(hideTimer);
+          hideTimer = setTimeout(hidePill, 2000);
         } else {
-          pill.style.transform = 'translate(-50%,-80px)';
+          hidePill();
         }
+      }, { passive: true });
+
+      window.addEventListener('scroll', () => {
+        if (armed && window.scrollY > 6) hidePill();
       }, { passive: true });
     })();
 
