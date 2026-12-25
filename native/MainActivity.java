@@ -1,7 +1,6 @@
 package app.auracare.global;
 
 import android.Manifest;
-import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -12,7 +11,6 @@ import android.provider.Settings;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
-import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.Toast;
@@ -22,6 +20,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -42,7 +41,6 @@ public class MainActivity extends BridgeActivity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private File pendingApkFile = null;
 
-    @SuppressLint("SetJavaScriptEnabled")
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -50,23 +48,16 @@ public class MainActivity extends BridgeActivity {
         WebView webView = getBridge().getWebView();
         if (webView != null) {
             WebSettings settings = webView.getSettings();
-            settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
             settings.setGeolocationEnabled(true);
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-            // Smooth hardware-accelerated WebView & reliable IME keyboard input
-            webView.setLayerType(WebView.LAYER_TYPE_HARDWARE, null);
-            webView.setFocusable(true);
-            webView.setFocusableInTouchMode(true);
-
             // Expose native bridge for version & in-app self-update
             webView.addJavascriptInterface(new AuraCareNativeBridge(), "AuraCareNative");
 
-            // Support geolocation & mic/camera inside WebView smoothly
-            final WebChromeClient baseClient = webView.getWebChromeClient();
-            webView.setWebChromeClient(new WebChromeClient() {
+            // Extend Capacitor's BridgeWebChromeClient (no setLayerType override) so English & Persian IME stay 100% smooth
+            webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
                 @Override
                 public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                     if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -80,14 +71,6 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void onPermissionRequest(final PermissionRequest request) {
                     runOnUiThread(() -> request.grant(request.getResources()));
-                }
-
-                @Override
-                public boolean onShowFileChooser(WebView wv, android.webkit.ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
-                    if (baseClient != null) {
-                        return baseClient.onShowFileChooser(wv, filePathCallback, fileChooserParams);
-                    }
-                    return super.onShowFileChooser(wv, filePathCallback, fileChooserParams);
                 }
             });
         }
@@ -108,9 +91,9 @@ public class MainActivity extends BridgeActivity {
     private String getAppVersionName() {
         try {
             PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return pInfo.versionName != null ? pInfo.versionName : "2.0.0";
+            return pInfo.versionName != null ? pInfo.versionName : "2.0.1";
         } catch (Exception e) {
-            return "2.0.0";
+            return "2.0.1";
         }
     }
 
