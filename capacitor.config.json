@@ -8,8 +8,6 @@
     "allowNavigation": [
       "auracare-app.pages.dev",
       "*.auracare-app.pages.dev",
-      "auracare-aus.pages.dev",
-      "auracare-usa.pages.dev",
       "zhpypstnadeqqhffkehl.supabase.co",
       "auracare-api.aurafinance.workers.dev"
     ]

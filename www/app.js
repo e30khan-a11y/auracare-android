@@ -563,20 +563,13 @@
   const LANG_SHORT = Object.fromEntries((I18N.LANG_META || []).map((l) => [l.code, l.short]));
   const VIP_CODE_SECRET = 'ehsunny';
   const STRIPE_LINKS = {
-    AU: {
-      monthly: 'https://buy.stripe.com/14A28tbo89uZ54q8mwes00f',
-      yearly: 'https://buy.stripe.com/eVqfZj9g036B9kGbyIes00e'
-    },
-    US: {
-      monthly: 'https://buy.stripe.com/14AfZj77SgXr0Oa8mwes00g',
-      yearly: 'https://buy.stripe.com/6oU7sN63O22x40mcCMes00h'
-    }
+    yearly: 'https://buy.stripe.com/6oU7sN63O22x40mcCMes00h',   // $12 USD / year
+    lifetime: 'https://buy.stripe.com/14AfZj77SgXr0Oa8mwes00g'  // $25 USD Lifetime
   };
   let deferredInstallPrompt = null;
 
   function getStripeCheckoutUrl(cycle) {
-    const ed = getRegion().code === 'AU' ? 'AU' : 'US';
-    const base = (STRIPE_LINKS[ed] || STRIPE_LINKS.US)[cycle === 'monthly' ? 'monthly' : 'yearly'];
+    const base = cycle === 'lifetime' ? STRIPE_LINKS.lifetime : STRIPE_LINKS.yearly;
     const email = (window.AuraCareCloud?.getInfo?.().email || state.settings.accountEmail || '').trim();
     return email ? `${base}?prefilled_email=${encodeURIComponent(email)}` : base;
   }
@@ -2309,7 +2302,6 @@
         <div class="btn-row">
           <button type="button" class="btn btn-sm" id="btnSetLocModal">📍 Country &amp; City</button>
           <button type="button" class="btn btn-sm" id="btnSetFeedback">⭐ ${esc(t('navFeedback'))}</button>
-          <button type="button" class="btn btn-sm btn-primary" id="btnSetPro">✨ ${esc(t('upgradePro'))}</button>
         </div>
       </div>
 
@@ -2393,18 +2385,7 @@
 
         <!-- App Updates, Custom Pharmacies, Backup & AI -->
         <div class="card" style="display:flex; flex-direction:column; gap:0.85rem">
-          <div class="card-title">📲 App Updates &amp; Custom Pharmacies</div>
-
-          <!-- In-App Update Card (Auto Live Web + Native Android APK Self-Updater) -->
-          <div class="alert-banner info" style="padding:0.75rem 0.9rem">
-            <div style="flex:1">
-              <div class="alert-title">🚀 Automatic Updates Active ${isNativeApp ? `(Android v${esc(appVer)})` : '(Web PWA)'}</div>
-              <div class="alert-desc">Web features update automatically on launch. Tap below to force-check for the latest app update.</div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="btn btn-sm btn-primary" id="btnCheckAppUpdate">🔄 Check for Update</button>
-            </div>
-          </div>
+          <div class="card-title">🏥 Custom Pharmacies &amp; Workspace</div>
 
           <!-- Custom Local Pharmacies -->
           <div>
@@ -2421,10 +2402,14 @@
           </div>
 
           <div class="senior-hide" style="border-top:1px solid var(--border); padding-top:0.8rem; display:flex; flex-direction:column; gap:0.55rem">
-            <div class="card-sub" style="font-weight:700">🤖 Optional Personal Gemini API Key</div>
+            <div class="card-sub" style="font-weight:700">🤖 Personal Gemini API Key (Unlimited $0 AI)</div>
             <div style="display:flex; gap:0.4rem">
-              <input class="input" type="password" id="setAiKey" value="${esc(state.settings.aiApiKey || '')}" placeholder="AIza... (optional — cloud AI works automatically)" />
+              <input class="input" type="password" id="setAiKey" value="${esc(state.settings.aiApiKey || '')}" placeholder="AQ... or AIza... (unlimited AI beyond 5/day)" />
               <button type="button" class="btn btn-sm" id="btnSaveAiKey">Save</button>
+            </div>
+            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+              <a href="gemini-api-guide.html" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="text-decoration:none;">📖 Visual Guide (30s)</a>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none;">🔑 Get Free Key →</a>
             </div>
           </div>
 
@@ -2446,11 +2431,11 @@
 
     document.getElementById('btnSetLocModal').onclick = openLocationModal;
     document.getElementById('btnSetFeedback').onclick = openFeedbackModal;
-    document.getElementById('btnSetPro').onclick = openProModal;
     document.getElementById('btnAddPharmSettings').onclick = openAddCustomPharmacyModal;
     document.getElementById('btnDetectGpsSet').onclick = () => detectUserLocation();
 
-    document.getElementById('btnCheckAppUpdate').onclick = async () => {
+    const _updBtn = document.getElementById('btnCheckAppUpdate');
+    if (_updBtn) _updBtn.onclick = async () => {
       if (window.AuraCareNative && typeof window.AuraCareNative.checkForUpdate === 'function') {
         toast('🔄 Checking for Android APK & web updates...');
         window.AuraCareNative.checkForUpdate();
@@ -3000,23 +2985,18 @@
   }
 
   function openProModal() {
-    let billingCycle = 'yearly';
+    let billingCycle = 'lifetime';
     const renderProBody = () => {
-      const reg = getRegion();
-      const sym = reg.code === 'AU' ? 'A$' : '$';
-      const isYearly = billingCycle === 'yearly';
-      const priceStr = isYearly ? `${sym}50` : `${sym}5`;
-      const periodStr = isYearly ? `/ year (${sym}4.17/mo · 2 months free)` : '/ month';
-      openModal(`✨ AuraCare Pro — 1st Month Free`, `
+      const isLifetime = billingCycle === 'lifetime';
+      const priceStr = isLifetime ? '$25 USD' : '$12 USD';
+      const periodStr = isLifetime ? 'one-time (Lifetime)' : '/ year ($1/mo)';
+      openModal(`✨ AuraCare Pro`, `
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem">
-          <p class="card-sub">${esc(t('proModalSub'))}</p>
+          <p class="card-sub">Choose <strong>$12 USD / year</strong> or <strong>$25 USD Lifetime</strong> (pay once, own forever).</p>
           <div class="billing-switch">
-            <button type="button" class="billing-opt ${!isYearly ? 'active' : ''}" id="billMonthly">${sym}5 / mo</button>
-            <button type="button" class="billing-opt ${isYearly ? 'active' : ''}" id="billYearly">${sym}50 / yr · Save 17%</button>
+            <button type="button" class="billing-opt ${!isLifetime ? 'active' : ''}" id="billYearly">$12 / year</button>
+            <button type="button" class="billing-opt ${isLifetime ? 'active' : ''}" id="billLifetime">$25 Lifetime · Best Value</button>
           </div>
-        </div>
-        <div class="alert-banner info" style="padding:0.65rem 0.9rem">
-          <div class="alert-desc">🎁 <strong>First Month 100% Free (30-Day Trial)</strong> — full access to Family, Seniors, Pets, Voice &amp; Photo AI. Cancel anytime.</div>
         </div>
         <div class="pricing-grid">
           <div class="plan-card">
@@ -3033,12 +3013,12 @@
             <div style="font-weight:700; color:var(--accent)">AuraCare Pro · Global</div>
             <div class="plan-price">${priceStr} <span class="card-sub">${periodStr}</span></div>
             <ul class="plan-list">
-              <li>✓ <strong>1st Month Free</strong> (30-day trial)</li>
               <li>✓ Unlimited Family, Seniors &amp; Pets</li>
               <li>✓ Voice &amp; Photo AI Assistant</li>
               <li>✓ Carer Missed-Dose Alerts</li>
               <li>✓ Multi-language Senior Voice Mode</li>
               <li>✓ Vaccines, Vitals Charts &amp; PDF Export</li>
+              <li>✓ Cloud Sync across Web &amp; Android</li>
             </ul>
           </div>
         </div>
@@ -3046,18 +3026,44 @@
           <input class="input" id="vipCodeInput" placeholder="Have a VIP / Promo code?" style="flex:1; min-width:160px" />
           <button type="button" class="btn btn-sm" id="btnApplyVip">Redeem Code</button>
           <button type="button" class="btn btn-primary" id="btnActivatePro">
-            ${state.settings.vipActive ? '👑 VIP Active' : state.settings.isPro ? '✓ ' + esc(t('proActiveBadge')) : `🚀 ${esc(t('startTrial'))} (${priceStr}${isYearly ? '/yr' : '/mo'})`}
+            ${state.settings.vipActive ? '👑 Lifetime VIP Active' : state.settings.isPro ? '✓ ' + esc(t('proActiveBadge')) : `🚀 Unlock Pro (${priceStr})`}
           </button>
         </div>
         <div class="card-sub" style="text-align:center">
           🔒 Secured by Stripe · <a href="./privacy.html" target="_blank">Privacy Policy</a> · <a href="./terms.html" target="_blank">Terms of Service</a>
         </div>
+        <div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:0.5rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;padding:0.6rem 0.75rem;border-radius:12px;border:1px solid var(--border);background:rgba(14,165,233,0.06);flex-wrap:wrap">
+            <div>
+              <div style="font-weight:700;font-size:0.86rem">💰 AuraFinance — Personal Finance &amp; AI Budget</div>
+              <div class="card-sub">Track bills, goals, investments, bank PDFs &amp; family spending.</div>
+            </div>
+            <a href="https://aurafinance-app.pages.dev" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none;white-space:nowrap">Open AuraFinance →</a>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;padding:0.6rem 0.75rem;border-radius:12px;border:1px solid var(--border);background:rgba(16,185,129,0.06);flex-wrap:wrap">
+            <div>
+              <div style="font-weight:700;font-size:0.86rem">💼 AuraBusiness — Invoices, Jobs &amp; Freelancer</div>
+              <div class="card-sub">Voice invoices, CRM, tax packs, NDIS &amp; rideshare tools.</div>
+            </div>
+            <a href="https://aurabusiness-app.pages.dev" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none;white-space:nowrap">Open AuraBusiness →</a>
+          </div>
+        </div>
       `);
 
-      document.getElementById('billMonthly').onclick = () => { billingCycle = 'monthly'; renderProBody(); };
       document.getElementById('billYearly').onclick = () => { billingCycle = 'yearly'; renderProBody(); };
+      document.getElementById('billLifetime').onclick = () => { billingCycle = 'lifetime'; renderProBody(); };
       document.getElementById('btnActivatePro').onclick = () => {
         if (state.settings.vipActive || state.settings.isPro) return toast('✓ Your AuraCare Pro plan is already active!');
+        const isNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+        const productId = billingCycle === 'lifetime' ? 'aura_care_lifetime' : 'aura_care_yearly';
+        if (isNativeApp) {
+          if (window.AuraPlayBilling && typeof window.AuraPlayBilling.purchase === 'function') {
+            window.AuraPlayBilling.purchase(productId);
+          } else {
+            toast(`Google Play Billing ready (${productId}). Live purchases activate once published on Play Store.`);
+          }
+          return;
+        }
         window.location.href = getStripeCheckoutUrl(billingCycle);
       };
       document.getElementById('btnApplyVip').onclick = () => {
@@ -3069,6 +3075,13 @@
           closeModal();
           toast('👑 VIP Unlimited Pro unlocked!');
           render();
+        } else if (code === 'nosub') {
+          state.settings.vipActive = false;
+          state.settings.isPro = false;
+          saveState();
+          closeModal();
+          toast('🔒 Subscription closed (Preview Mode).');
+          render();
         } else {
           toast('Invalid promo code.');
         }
@@ -3079,12 +3092,14 @@
 
   function openAccountModal() {
     const cloud = window.AuraCareCloud;
-    const info = cloud ? cloud.getInfo() : { signedIn: false, email: '', syncStatus: 'local', lastSyncedAt: null };
+    const info = cloud ? cloud.getInfo() : { signedIn: false, email: '', name: '', avatar: '', syncStatus: 'local', lastSyncedAt: null };
     const isFa = state.settings.lang === 'fa';
 
     if (info.signedIn) {
-      openModal(isFa ? '☁️ حساب کاربری و همگام‌سازی ابری' : '☁️ Gmail Account &amp; Cloud Sync', `
-        <div class="alert-banner info">
+      let curAvatar = info.avatar || '';
+      const initials = (info.name || info.email || 'U').slice(0, 2).toUpperCase();
+      openModal(isFa ? '👤 پروفایل، رمز عبور و همگام‌سازی' : '👤 Profile, Password &amp; Cloud Sync', `
+        <div class="alert-banner info" style="margin-bottom:0.75rem;">
           <div>
             <div class="alert-title">✓ ${esc(info.email)}</div>
             <div class="alert-desc">
@@ -3093,15 +3108,87 @@
             </div>
           </div>
         </div>
-        <p class="card-sub">Your household profiles, pets, medications, vaccines, and vitals sync automatically across all devices.</p>
-        <div class="btn-row" style="justify-content:space-between">
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="btnCloudPushNow">☁️ Push Sync Now</button>
-            <button type="button" class="btn" id="btnCloudPullNow">⬇️ Pull Latest</button>
+
+        <div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(148,163,184,0.1);margin-bottom:0.75rem;">
+          <div id="careProfAvatar" style="width:52px;height:52px;min-width:52px;border-radius:50%;overflow:hidden;background:var(--accent,#0ea5e9);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;">
+            ${curAvatar ? `<img src="${esc(curAvatar)}" style="width:100%;height:100%;object-fit:cover;" />` : esc(initials)}
           </div>
-          <button type="button" class="btn btn-danger" id="btnCloudSignOut">🚪 Sign Out</button>
+          <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+            <input type="file" id="careAvatarFile" accept="image/*" style="display:none;" />
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn" id="btnCareAvatar" style="padding:4px 10px;font-size:0.78rem;">📷 ${isFa ? 'تغییر عکس' : 'Change Photo'}</button>
+              ${curAvatar ? `<button type="button" class="btn" id="btnCareAvatarClear" style="padding:4px 8px;font-size:0.76rem;">✕</button>` : ''}
+            </div>
+            <input type="text" class="input" id="careProfName" value="${esc(info.name || '')}" placeholder="${isFa ? 'نام نمایشی' : 'Display Name'}" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnCareSaveProf" style="width:100%;margin-bottom:0.85rem;">💾 ${isFa ? 'ذخیره پروفایل' : 'Save Profile'}</button>
+
+        <div style="padding-top:0.75rem;border-top:1px solid rgba(148,163,184,0.2);margin-bottom:0.85rem;">
+          <strong style="display:block;font-size:0.82rem;margin-bottom:0.45rem;">🔒 ${isFa ? 'تغییر رمز عبور' : 'Change Password'}</strong>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:0.5rem;">
+            <input type="password" class="input" id="careNewPass1" placeholder="${isFa ? 'رمز جدید' : 'New password'}" />
+            <input type="password" class="input" id="careNewPass2" placeholder="${isFa ? 'تکرار رمز' : 'Confirm'}" />
+          </div>
+          <button type="button" class="btn" id="btnCareChangePass" style="width:100%;">🔑 ${isFa ? 'به‌روزرسانی رمز عبور' : 'Update Password'}</button>
+        </div>
+
+        <div class="btn-row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="btnCloudPushNow">☁️ Push Sync</button>
+            <button type="button" class="btn" id="btnCloudPullNow">⬇️ Pull</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btnCloudSignOut">🚪 Sign Out</button>
+            <button type="button" class="btn btn-danger" id="btnCareDeleteAcc">🗑️ Delete</button>
+          </div>
         </div>
       `);
+
+      document.getElementById('btnCareAvatar').onclick = () => document.getElementById('careAvatarFile').click();
+      document.getElementById('careAvatarFile').onchange = (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          const img = new Image();
+          img.onload = async () => {
+            const s = 180, c = document.createElement('canvas');
+            c.width = s; c.height = s;
+            const ctx = c.getContext('2d'), m = Math.min(img.width, img.height);
+            ctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s);
+            curAvatar = c.toDataURL('image/jpeg', 0.82);
+            await cloud.updateCareProfile({ avatar: curAvatar });
+            const el = document.getElementById('careProfAvatar');
+            if (el) el.innerHTML = `<img src="${curAvatar}" style="width:100%;height:100%;object-fit:cover;" />`;
+            toast('✓ Profile photo updated & cached');
+          };
+          img.src = r.result;
+        };
+        r.readAsDataURL(f);
+      };
+      document.getElementById('btnCareAvatarClear')?.addEventListener('click', async () => {
+        curAvatar = '';
+        await cloud.updateCareProfile({ avatar: '' });
+        openAccountModal();
+      });
+      document.getElementById('btnCareSaveProf').onclick = async () => {
+        const name = (document.getElementById('careProfName')?.value || '').trim();
+        if (!name) return toast('Enter a display name');
+        await cloud.updateCareProfile({ name, avatar: curAvatar });
+        toast('✓ Profile saved!');
+      };
+      document.getElementById('btnCareChangePass').onclick = async () => {
+        const p1 = document.getElementById('careNewPass1')?.value || '';
+        const p2 = document.getElementById('careNewPass2')?.value || '';
+        if (p1.length < 6) return toast('Password must be at least 6 characters');
+        if (p1 !== p2) return toast('Passwords do not match');
+        const res = await cloud.updatePassword(p1);
+        if (res.error) return toast(res.error);
+        document.getElementById('careNewPass1').value = '';
+        document.getElementById('careNewPass2').value = '';
+        toast('✓ Password updated successfully!');
+      };
       document.getElementById('btnCloudPushNow').onclick = async () => {
         const ok = await cloud.pushToCloudNow();
         toast(ok ? '☁️ Pushed to cloud successfully!' : 'Sync failed — check connection.');
@@ -3109,13 +3196,20 @@
       };
       document.getElementById('btnCloudPullNow').onclick = async () => { await cloud.pullFromCloud(); openAccountModal(); };
       document.getElementById('btnCloudSignOut').onclick = async () => { await cloud.signOut(); closeModal(); };
+      document.getElementById('btnCareDeleteAcc').onclick = async () => {
+        const txt = prompt('Type DELETE to erase all local AuraCare data and sign out:');
+        if (String(txt || '').trim().toUpperCase() !== 'DELETE') return;
+        await cloud.deleteAccountData();
+        localStorage.clear();
+        location.reload();
+      };
       return;
     }
 
-    openModal(isFa ? '☁️ ورود با Gmail و همگام‌سازی ابری' : '☁️ Sign In with Gmail &amp; Cloud Sync', `
+    openModal(isFa ? '☁️ ورود با Google یا ایمیل' : '☁️ Sign In with Google or Email', `
       <p class="card-sub">${isFa
-        ? 'با حساب گوگل (Gmail) وارد شوید تا داروها، اعضای خانواده و حیوانات خانگی شما بین گوشی و کامپیوتر همگام‌سازی شوند.'
-        : 'Sign in with Google (Gmail) to automatically sync your family, seniors, and pets across all devices.'}</p>
+        ? 'با حساب گوگل یا ایمیل وارد شوید تا داروها، اعضای خانواده و حیوانات خانگی شما بین گوشی و کامپیوتر همگام‌سازی شوند.'
+        : 'Sign in with Google or Email to automatically sync your family, seniors, and pets across all devices.'}</p>
 
       <button type="button" class="btn-google" id="btnGoogleSignIn">
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -3124,36 +3218,50 @@
           <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
           <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
         </svg>
-        <span>${isFa ? 'ورود سریع با Google / Gmail' : 'Continue with Google (Gmail)'}</span>
+        <span>${isFa ? 'ورود سریع با Google (Gmail)' : 'Continue with Google (Gmail)'}</span>
       </button>
 
-      <div style="text-align:center; font-size:0.76rem; color:var(--text-muted)">— or sign in with Email &amp; Password —</div>
-
-      <div class="form-grid">
-        <div class="field full"><label>Email</label><input class="input" type="email" id="accEmailInput" value="${esc(state.settings.accountEmail || '')}" placeholder="you@gmail.com" /></div>
-        <div class="field full"><label>Password (min 6 chars)</label><input class="input" type="password" id="accPassInput" placeholder="••••••••" /></div>
+      <div style="display:flex;align-items:center;gap:8px;margin:0.85rem 0;font-size:0.78rem;opacity:0.7;">
+        <span style="flex:1;height:1px;background:rgba(148,163,184,0.3);"></span>
+        <span>${isFa ? 'یا ورود با ایمیل' : 'or sign in with email'}</span>
+        <span style="flex:1;height:1px;background:rgba(148,163,184,0.3);"></span>
       </div>
-      <div id="accAuthMsg" class="card-sub" style="color:var(--danger)"></div>
-      <div class="btn-row" style="justify-content:space-between">
-        <button type="button" class="btn btn-primary" id="btnEmailSignIn">Sign In / Create Account</button>
-        <button type="button" class="btn" id="btnAccToPro">✨ Pro ($5/mo)</button>
+
+      <div class="field" style="margin-bottom:0.55rem;">
+        <input type="email" class="input" id="careAuthEmail" placeholder="${isFa ? 'آدرس ایمیل' : 'Email address'}" />
+      </div>
+      <div class="field" style="margin-bottom:0.35rem;">
+        <input type="password" class="input" id="careAuthPass" placeholder="${isFa ? 'رمز عبور (حداقل ۶ کاراکتر)' : 'Password (min 6 chars)'}" />
+      </div>
+      <div style="text-align:right;margin-bottom:0.65rem;">
+        <button type="button" id="btnCareForgotPass" style="background:none;border:none;color:#38bdf8;font-size:0.78rem;font-weight:600;cursor:pointer;padding:0;">${isFa ? 'فراموشی رمز عبور؟' : 'Forgot password?'}</button>
+      </div>
+      <button type="button" class="btn btn-primary" id="btnCareEmailSignIn" style="width:100%;">${isFa ? 'ورود / ثبت‌نام با ایمیل' : 'Sign In / Sign Up'}</button>
+
+      <div class="btn-row" style="justify-content:flex-end; margin-top:0.75rem">
+        <button type="button" class="btn" id="btnAccToPro">✨ Pro ($12/yr · $25 Lifetime)</button>
       </div>
     `);
 
     document.getElementById('btnGoogleSignIn').onclick = async () => { if (cloud) await cloud.signInWithGoogle(); };
-    document.getElementById('btnEmailSignIn').onclick = async () => {
-      const email = document.getElementById('accEmailInput').value.trim();
-      const pass = document.getElementById('accPassInput').value;
-      const msgEl = document.getElementById('accAuthMsg');
-      if (!email || pass.length < 6) {
-        msgEl.textContent = 'Enter a valid email and at least 6 characters password.';
-        return;
-      }
-      msgEl.textContent = 'Signing in...';
-      const res = await cloud.signInWithEmail(email, pass);
-      if (res.error) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = res.error; }
-      else if (res.confirmEmail) { msgEl.style.color = 'var(--success)'; msgEl.textContent = '✓ Check your inbox to confirm your email.'; }
-      else closeModal();
+    document.getElementById('btnCareEmailSignIn').onclick = async () => {
+      if (!cloud) return;
+      const em = (document.getElementById('careAuthEmail')?.value || '').trim();
+      const pw = document.getElementById('careAuthPass')?.value || '';
+      if (!em || pw.length < 6) return toast('Enter a valid email and password (min 6 chars).');
+      const res = await cloud.signInWithEmail(em, pw);
+      if (res.error) return toast(res.error);
+      if (res.confirmEmail) return toast('✓ Account created! Check your email inbox to confirm.');
+      closeModal();
+      toast('✓ Signed in!');
+    };
+    document.getElementById('btnCareForgotPass').onclick = async () => {
+      if (!cloud) return;
+      const em = (document.getElementById('careAuthEmail')?.value || '').trim();
+      if (!em || !em.includes('@')) return toast('Enter your email above first.');
+      const res = await cloud.requestPasswordReset(em);
+      if (res.error) return toast(res.error);
+      toast('✓ Password reset link sent! Check your email.');
     };
     document.getElementById('btnAccToPro').onclick = () => { closeModal(); openProModal(); };
   }
@@ -3377,6 +3485,7 @@
     document.getElementById('btnAccountTop')?.addEventListener('click', openAccountModal);
     document.getElementById('btnCmdkTrigger')?.addEventListener('click', openCommandPalette);
     document.getElementById('btnQuickAddMed')?.addEventListener('click', () => openMedModal());
+    document.getElementById('btnTopPro')?.addEventListener('click', openProModal);
     document.getElementById('btnOpenPro')?.addEventListener('click', openProModal);
     document.getElementById('modalBackdrop')?.addEventListener('click', (e) => {
       if (e.target.id === 'modalBackdrop') closeModal();
