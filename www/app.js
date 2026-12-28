@@ -2418,7 +2418,11 @@
             <div class="card-sub" style="font-weight:700">🔄 App Updates</div>
             <div class="btn-row">
               <button type="button" class="btn btn-sm btn-primary" id="btnCheckAppUpdate">🔄 Check for Update</button>
-              <a href="https://github.com/e30khan-a11y/auracare-android/releases/latest" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none">⬇️ Download Latest APK</a>
+              <button type="button" class="btn btn-sm" id="btnDownloadAppApk">⬇️ Download &amp; Install APK</button>
+            </div>
+            <div id="ac-update-status" style="font-size:0.78rem;color:#38bdf8;min-height:1em;"></div>
+            <div id="ac-update-bar-wrap" style="display:none;height:6px;border-radius:999px;background:rgba(148,163,184,0.2);overflow:hidden;">
+              <div id="ac-update-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#10b981,#34d399);transition:width 0.2s;"></div>
             </div>
           </div>`}
 
@@ -2443,9 +2447,40 @@
     document.getElementById('btnAddPharmSettings').onclick = openAddCustomPharmacyModal;
     document.getElementById('btnDetectGpsSet').onclick = () => detectUserLocation();
 
+    window.auraOnUpdateProgress = (msg, pct) => {
+      const s = document.getElementById('ac-update-status');
+      const bw = document.getElementById('ac-update-bar-wrap');
+      const b = document.getElementById('ac-update-bar');
+      if (s) s.textContent = msg || '';
+      if (bw && b) {
+        if (typeof pct === 'number' && pct >= 0) {
+          bw.style.display = 'block';
+          b.style.width = Math.min(100, pct) + '%';
+        } else {
+          bw.style.display = 'none';
+        }
+      }
+    };
+
+    const _dlApkBtn = document.getElementById('btnDownloadAppApk');
+    if (_dlApkBtn) _dlApkBtn.onclick = () => {
+      if (window.AuraCareNative && typeof window.AuraCareNative.downloadLatestApk === 'function') {
+        window.auraOnUpdateProgress('Starting direct download...', 0);
+        window.AuraCareNative.downloadLatestApk();
+        return;
+      }
+      if (window.AuraCareNative && typeof window.AuraCareNative.checkForUpdate === 'function') {
+        window.auraOnUpdateProgress('Checking & downloading update...', -1);
+        window.AuraCareNative.checkForUpdate();
+        return;
+      }
+      window.open('https://github.com/e30khan-a11y/auracare-android/releases/latest', '_blank', 'noopener');
+    };
+
     const _updBtn = document.getElementById('btnCheckAppUpdate');
     if (_updBtn) _updBtn.onclick = async () => {
       if (window.AuraCareNative && typeof window.AuraCareNative.checkForUpdate === 'function') {
+        window.auraOnUpdateProgress('Checking for Android APK & web updates...', -1);
         toast('🔄 Checking for Android APK & web updates...');
         window.AuraCareNative.checkForUpdate();
         return;

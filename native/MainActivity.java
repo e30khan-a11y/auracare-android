@@ -170,6 +170,16 @@ public class MainActivity extends BridgeActivity {
         runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
     }
 
+    private void notifyProgress(final String msg, final int pct) {
+        runOnUiThread(() -> {
+            WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+            if (wv != null) {
+                String safe = msg.replace("\\", "\\\\").replace("'", "\\'");
+                wv.evaluateJavascript("try{window.auraOnUpdateProgress&&window.auraOnUpdateProgress('" + safe + "'," + pct + ");}catch(e){}", null);
+            }
+        });
+    }
+
     private void launchApkInstaller(File apkFile) {
         runOnUiThread(() -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
@@ -197,8 +207,18 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void checkForUpdate() {
+            runUpdate(false);
+        }
+
+        @JavascriptInterface
+        public void downloadLatestApk() {
+            runUpdate(true);
+        }
+
+        private void runUpdate(final boolean forceDownload) {
             executor.execute(() -> {
                 try {
+                    notifyProgress("Checking for AuraCare updates...", -1);
                     HttpURLConnection conn = (HttpURLConnection) new URL(GITHUB_LATEST_RELEASE_API).openConnection();
                     conn.setRequestMethod("GET");
                     conn.setRequestProperty("Accept", "application/vnd.github+json");
@@ -208,6 +228,7 @@ public class MainActivity extends BridgeActivity {
 
                     int code = conn.getResponseCode();
                     if (code != 200) {
+                        notifyProgress("No release found yet — web cache refreshed.", -1);
                         refreshLiveWebBundle("Web app refreshed to latest version!");
                         return;
                     }
@@ -223,7 +244,8 @@ public class MainActivity extends BridgeActivity {
                     String remoteVer = tag.replaceFirst("^v", "");
                     String localVer = getAppVersionName();
 
-                    if (remoteVer.isEmpty() || !isNewerVersion(remoteVer, localVer)) {
+                    if (!forceDownload && (remoteVer.isEmpty() || !isNewerVersion(remoteVer, localVer))) {
+                        notifyProgress("✓ AuraCare v" + localVer + " is up to date!", 100);
                         refreshLiveWebBundle("AuraCare v" + localVer + " is up to date! Latest web update synced.");
                         return;
                     }
@@ -241,14 +263,17 @@ public class MainActivity extends BridgeActivity {
                     }
 
                     if (apkUrl.isEmpty()) {
+                        notifyProgress("No APK asset attached to release.", -1);
                         refreshLiveWebBundle("Latest web update synced!");
                         return;
                     }
 
-                    showToast("Downloading AuraCare v" + remoteVer + "...");
+                    String verLabel = remoteVer.isEmpty() ? "latest" : remoteVer;
+                    showToast("Downloading AuraCare v" + verLabel + "...");
+                    notifyProgress("Downloading AuraCare v" + verLabel + "...", 0);
                     File dir = new File(getCacheDir(), "updates");
                     if (!dir.exists()) dir.mkdirs();
-                    File apkFile = new File(dir, "AuraCare-v" + remoteVer + ".apk");
+                    File apkFile = new File(dir, "AuraCare-v" + verLabel + ".apk");
 
                     HttpURLConnection dl = (HttpURLConnection) new URL(apkUrl).openConnection();
                     dl.setInstanceFollowRedirects(true);
@@ -256,18 +281,35 @@ public class MainActivity extends BridgeActivity {
                     dl.setConnectTimeout(15000);
                     dl.setReadTimeout(60000);
 
+                    int total = dl.getContentLength();
+                    long downloaded = 0L;
+                    int lastPct = -1;
+
                     try (InputStream in = dl.getInputStream(); FileOutputStream out = new FileOutputStream(apkFile)) {
                         byte[] buf = new byte[16384];
                         int n;
-                        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                        while ((n = in.read(buf)) != -1) {
+                            out.write(buf, 0, n);
+                            downloaded += n;
+                            if (total > 0) {
+                                int pct = (int) Math.min(100, (downloaded * 100L) / total);
+                                if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
+                                    lastPct = pct;
+                                    notifyProgress("Downloading AuraCare v" + verLabel + "... " + pct + "%", pct);
+                                }
+                            }
+                        }
                     }
 
                     if (apkFile.length() > 100000) {
+                        notifyProgress("Opening installer for v" + verLabel + "...", 100);
                         launchApkInstaller(apkFile);
                     } else {
+                        notifyProgress("Downloaded update file was incomplete.", -1);
                         showToast("Downloaded update file was incomplete.");
                     }
                 } catch (Exception e) {
+                    notifyProgress("Update check failed — web cache refreshed.", -1);
                     refreshLiveWebBundle("Live web content refreshed!");
                 }
             });
