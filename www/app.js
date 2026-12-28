@@ -2413,6 +2413,15 @@
             </div>
           </div>
 
+          ${(window.isPlayStoreBuild || (document.referrer || '').includes('android-app://com.android.vending')) ? '' : `
+          <div style="border-top:1px solid var(--border); padding-top:0.8rem; display:flex; flex-direction:column; gap:0.55rem">
+            <div class="card-sub" style="font-weight:700">🔄 App Updates</div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm btn-primary" id="btnCheckAppUpdate">🔄 Check for Update</button>
+              <a href="https://github.com/e30khan-a11y/auracare-android/releases/latest" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none">⬇️ Download Latest APK</a>
+            </div>
+          </div>`}
+
           <div style="border-top:1px solid var(--border); padding-top:0.8rem; display:flex; flex-direction:column; gap:0.55rem">
             <div class="card-sub" style="font-weight:700">Backup &amp; Workspace Controls</div>
             <div class="btn-row">
